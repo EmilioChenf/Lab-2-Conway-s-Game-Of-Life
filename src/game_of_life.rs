@@ -155,6 +155,33 @@ impl GameOfLife {
 mod tests {
     use super::*;
 
+    fn snapshot(game: &GameOfLife) -> Vec<(usize, usize)> {
+        let mut cells = Vec::new();
+        for y in 0..game.height {
+            for x in 0..game.width {
+                if game.is_alive(x, y) {
+                    cells.push((x, y));
+                }
+            }
+        }
+        cells
+    }
+
+    fn game_with_pattern(pattern: &[Cell]) -> GameOfLife {
+        let mut game = GameOfLife::new(40, 40);
+        game.place_pattern(12, 12, pattern);
+        game
+    }
+
+    fn assert_period(pattern: &[Cell], period: usize) {
+        let mut game = game_with_pattern(pattern);
+        let initial = snapshot(&game);
+        for _ in 0..period {
+            game.step();
+        }
+        assert_eq!(snapshot(&game), initial);
+    }
+
     fn game_with(cells: &[(usize, usize)]) -> GameOfLife {
         let mut game = GameOfLife::new(9, 9);
         for &(x, y) in cells {
@@ -225,10 +252,27 @@ mod tests {
     }
 
     #[test]
+    fn toroidal_edges_wrap_all_cardinal_and_diagonal_directions() {
+        let mut g = GameOfLife::new(5, 5);
+        for &(x, y) in &[(4, 0), (0, 4), (4, 4)] {
+            g.set_alive(x, y, true);
+        }
+        assert_eq!(g.count_live_neighbors(0, 0), 3);
+
+        let mut opposite = GameOfLife::new(5, 5);
+        for &(x, y) in &[(0, 0), (4, 0), (0, 4)] {
+            opposite.set_alive(x, y, true);
+        }
+        assert_eq!(opposite.count_live_neighbors(4, 4), 3);
+    }
+
+    #[test]
     fn edge_pattern_does_not_panic() {
         let mut g = GameOfLife::new(5, 5);
         g.place_pattern(4, 4, BLOCK);
+        g.place_pattern(-1, -1, BLOCK);
         assert!(g.is_alive(4, 4));
+        assert!(g.is_alive(0, 0));
     }
 
     #[test]
@@ -247,5 +291,65 @@ mod tests {
         let mut g = game_with(&[(1, 1), (2, 2)]);
         g.clear();
         assert_eq!(g.live_count(), 0);
+    }
+
+    #[test]
+    fn named_still_lifes_are_stable() {
+        for pattern in [BLOCK, BEEHIVE, LOAF, BOAT, TUB] {
+            assert_period(pattern, 1);
+        }
+    }
+
+    #[test]
+    fn named_oscillators_have_their_classic_periods() {
+        for (pattern, period) in [
+            (BLINKER, 2),
+            (TOAD, 2),
+            (BEACON, 2),
+            (PULSAR, 3),
+            (PENTADECATHLON, 15),
+        ] {
+            assert_period(pattern, period);
+        }
+    }
+
+    #[test]
+    fn named_spaceships_survive_and_move() {
+        for pattern in [GLIDER, LWSS] {
+            let mut game = game_with_pattern(pattern);
+            let initial = snapshot(&game);
+            let population = game.live_count();
+            for _ in 0..4 {
+                game.step();
+            }
+            assert_eq!(game.live_count(), population);
+            assert_ne!(snapshot(&game), initial);
+        }
+    }
+
+    #[test]
+    fn initial_composition_spans_the_board_and_remains_active() {
+        let mut game = GameOfLife::new(100, 100);
+        game.load_initial_pattern();
+        let cells = snapshot(&game);
+        assert!(cells.iter().any(|&(x, y)| x < 50 && y < 50));
+        assert!(cells.iter().any(|&(x, y)| x >= 50 && y < 50));
+        assert!(cells.iter().any(|&(x, y)| x < 50 && y >= 50));
+        assert!(cells.iter().any(|&(x, y)| x >= 50 && y >= 50));
+        assert!(
+            cells.iter().map(|&(x, _)| x).max().unwrap()
+                - cells.iter().map(|&(x, _)| x).min().unwrap()
+                > 80
+        );
+        assert!(
+            cells.iter().map(|&(_, y)| y).max().unwrap()
+                - cells.iter().map(|&(_, y)| y).min().unwrap()
+                > 80
+        );
+
+        for _ in 0..50 {
+            game.step();
+        }
+        assert!(game.live_count() > 20);
     }
 }

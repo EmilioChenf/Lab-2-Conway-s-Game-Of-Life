@@ -17,17 +17,13 @@ El estado usa dos `Vec<bool>` contiguos: `current` se lee sin cambios mientras s
 
 - Rust 2021.
 - `minifb 0.26` para ventana, teclado y presentación del framebuffer.
-- `nalgebra-glm 0.18`, conservada del proyecto base para sus módulos de líneas/polígonos.
 
 ```text
 src/
 ├── main.rs          # ventana, entradas, temporizador y render loop
 ├── framebuffer.rs   # buffer RGB, point, get_color y clear
 ├── game_of_life.rs  # estado, reglas, doble buffer y pruebas
-├── patterns.rs      # organismos en coordenadas relativas
-├── line.rs          # algoritmo reutilizado del laboratorio anterior
-├── polygon.rs       # polígonos reutilizados del laboratorio anterior
-└── bmp.rs           # exportación BMP reutilizada del laboratorio anterior
+└── patterns.rs      # organismos en coordenadas relativas
 docs/                # ubicación de la demostración
 ```
 
@@ -69,9 +65,11 @@ La primera ejecución descarga las dependencias declaradas en `Cargo.lock`.
 
 El título muestra generación, población viva, estado e intervalo. El intervalo inicial es 120 ms y está limitado entre 30 y 1000 ms.
 
+El render loop mide el tiempo transcurrido con `Instant` y lo acumula de forma independiente a los FPS. Solo ejecuta `step` cuando el acumulador alcanza el intervalo; luego limpia exclusivamente el framebuffer visual, dibuja el estado actual mediante `point` y lo presenta en la ventana.
+
 ## Pruebas
 
-Las pruebas puras no abren una ventana y cubren nacimientos, supervivencia, muertes, Block, las dos fases de Blinker, orillas toroidales, colocación segura, reset y clear.
+Las pruebas puras no abren una ventana y cubren nacimientos, supervivencia, muertes, las dos fases de Blinker, orillas toroidales, colocación segura, reset y clear. También verifican la estabilidad de los cinco still lifes, los períodos de los cinco osciladores, el movimiento de Glider/LWSS y la distribución y actividad prolongada de la composición inicial.
 
 ```bash
 cargo fmt --check
@@ -96,4 +94,4 @@ Para grabarlo:
 5. Pulsa `R` y después `Espacio` para reanudar.
 6. Detén la captura, recórtala y expórtala a la ruta indicada.
 
-El GIF no se incluye automáticamente porque debe ser evidencia real de una ejecución.
+El GIF incluido muestra una ejecución real y la evolución de varias generaciones. Para completar la entrega, recuerda subir también este archivo al servidor de Discord.
